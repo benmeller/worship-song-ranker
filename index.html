@@ -379,43 +379,6 @@
       }
     ];
 
-    const PLAYLIST_SEED = [
-      ['Always', 'Gateway Worship, Jessie Harris'],
-      ['Promised One - Live', 'Justin Tweito'],
-      ['In Tenderness', 'Citizens'],
-      ['Christus Victor (Amen) - Live', 'Keith & Kristyn Getty, Cochren & Co., Sing!'],
-      ['Tremble', 'I AM THEY'],
-      ['Shepherd', 'CityAlight'],
-      ['Jesus Messiah - Live', 'Passion, Chris Tomlin'],
-      ['Holy And Pleasing', 'Passion, Melodie Malone'],
-      ['It Really Is Amazing Grace', 'Passion, Crowder'],
-      ["How Deep The Father's Love For Us - Live", 'Austin Stone Worship'],
-      ['Christ Be Magnified', 'Cody Carnes'],
-      ['Son Of Suffering - Live From Passion 2022', 'Passion, Landon Wolfe, Rachel Halbach'],
-      ['Yes He Lives', 'Hillsong Worship'],
-      ['Saving King', 'Christ Church St Ives'],
-      ['Blessed Assurance', 'CityAlight'],
-      ['Cornerstone - Live', 'Hillsong Worship, David Ware'],
-      ['All Sufficient Merit', 'The Worship Initiative, Bethany Barnard'],
-      ['Praise the Lord Ye Heavens - Collab Version', 'Young Oceans, Harvest'],
-      ['Before The Throne of God Above - Live at Reach Australia National Conference 2...', 'Reach Australia'],
-      ['King Of Glory - Live', 'Passion, Kristian Stanfill'],
-      ['What A Worthy Name', 'Passion, Chidima'],
-      ['How Awesome', 'The Belonging Co, Hope Darst']
-    ];
-
-    const DEFAULT_SONGS = PLAYLIST_SEED.map(([title, artist], i) => ({
-      id: String(i + 1),
-      title,
-      artist,
-      spotify: '',
-      notes: '',
-      th_sin: null, th_god: null, th_gospel: null, th_centred: null,
-      wo_heart: null, wo_mind: null, wo_life: null,
-      mu_melody: null, mu_range: null, mu_songwriting: null, tempo: null,
-      ac_ambig: null, ac_cringe: null, ac_nonx: null, timing: null
-    }));
-
     let songs = loadSongs();
     let activeId = songs[0]?.id || null;
 
@@ -424,10 +387,10 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) return parsed;
+          if (Array.isArray(parsed)) return parsed;
         }
       } catch {}
-      return JSON.parse(JSON.stringify(DEFAULT_SONGS));
+      return [];
     }
 
     function saveSongs() {
