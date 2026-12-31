@@ -266,7 +266,14 @@
                 <span>Fade by Introduce</span>
               </label>
             </div>
-            <span id="save-status" class="text-[11px] text-[var(--muted-foreground)]">Saved</span>
+            <div class="flex items-center gap-2.5">
+              <span id="save-status" class="text-[11px] text-[var(--muted-foreground)]">Saved</span>
+              <div id="auth-controls" class="flex items-center gap-1.5">
+                <span id="auth-user-label" class="hidden text-[11px] text-[var(--muted-foreground)] max-w-[140px] truncate"></span>
+                <button id="btn-auth-open" type="button" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[11px] font-medium hover:opacity-90 cursor-pointer transition-colors">Sign in</button>
+                <button id="btn-auth-signout" type="button" class="hidden px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Sign out</button>
+              </div>
+            </div>
           </div>
 
           <!-- Tempo Legend & Balance Bar -->
@@ -985,6 +992,282 @@
 
     loadPrefs();
     renderAll();
+
+    // Expose hooks for Firebase Auth + Firestore module
+    window.__songRanker = {
+      getState: () => ({
+        songs,
+        prefs: {
+          filterFloor: document.getElementById('filter-floor').checked,
+          floorThreshold: parseFloat(document.getElementById('floor-slider').value),
+          activeId,
+          matrixTimingFade: document.getElementById('matrix-timing-fade').checked
+        }
+      }),
+      applyState: (nextSongs, nextPrefs) => {
+        if (Array.isArray(nextSongs)) {
+          songs = nextSongs;
+          activeId = songs[0]?.id || null;
+        }
+        if (nextPrefs && typeof nextPrefs === 'object') {
+          if (typeof nextPrefs.filterFloor === 'boolean') {
+            document.getElementById('filter-floor').checked = nextPrefs.filterFloor;
+          }
+          if (typeof nextPrefs.floorThreshold === 'number' && !Number.isNaN(nextPrefs.floorThreshold)) {
+            const slider = document.getElementById('floor-slider');
+            slider.value = nextPrefs.floorThreshold;
+            document.getElementById('floor-val').textContent = nextPrefs.floorThreshold.toFixed(1);
+          }
+          if (nextPrefs.activeId && songs.some(s => s.id === nextPrefs.activeId)) {
+            activeId = nextPrefs.activeId;
+          }
+          if (typeof nextPrefs.matrixTimingFade === 'boolean') {
+            document.getElementById('matrix-timing-fade').checked = nextPrefs.matrixTimingFade;
+          }
+        }
+        renderAll();
+      },
+      reloadLocal: () => {
+        songs = loadSongs();
+        activeId = songs[0]?.id || null;
+        loadPrefs();
+        renderAll();
+      },
+      onSave: null
+    };
+
+    const _origSaveSongs = saveSongs;
+    saveSongs = function () {
+      _origSaveSongs();
+      if (typeof window.__songRanker?.onSave === 'function') {
+        window.__songRanker.onSave();
+      }
+    };
+
+    const _origSavePrefs = savePrefs;
+    savePrefs = function () {
+      _origSavePrefs();
+      if (typeof window.__songRanker?.onSave === 'function') {
+        window.__songRanker.onSave();
+      }
+    };
+  </script>
+
+  <!-- Sign-In Modal -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-sm rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold tracking-tight">Sign in to sync your songs</h3>
+        <button id="btn-auth-close" type="button" class="w-6 h-6 rounded flex items-center justify-center text-xs text-[var(--muted-foreground)] hover:bg-[var(--background)] cursor-pointer">✕</button>
+      </div>
+
+      <div id="auth-unconfigured-msg" class="hidden rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 text-xs text-[var(--muted-foreground)]">
+        Firebase is not configured yet. Paste your <code class="font-mono text-[var(--foreground)]">firebaseConfig</code> in <code class="font-mono text-[var(--foreground)]">index.html</code> to enable cloud sync. Running in local mode.
+      </div>
+
+      <div id="auth-form-container" class="space-y-3">
+        <button id="btn-auth-google" type="button" class="w-full py-2 px-3 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:opacity-90 cursor-pointer flex items-center justify-center gap-2">
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="flex items-center gap-2 text-[11px] text-[var(--muted-foreground)]">
+          <div class="flex-1 border-t border-[var(--card-border)]"></div>
+          <span>or</span>
+          <div class="flex-1 border-t border-[var(--card-border)]"></div>
+        </div>
+
+        <form id="auth-email-form" class="space-y-2.5">
+          <input id="auth-email" type="email" required placeholder="Email address" class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" />
+          <input id="auth-password" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" />
+          <p id="auth-error" class="hidden text-[11px] text-red-500"></p>
+          <div class="flex gap-2 pt-1">
+            <button id="btn-auth-signin" type="submit" class="flex-1 py-1.5 px-3 rounded-md text-xs font-medium cursor-pointer" style="background:var(--primary); color:var(--primary-foreground);">Sign in</button>
+            <button id="btn-auth-signup" type="button" class="flex-1 py-1.5 px-3 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:opacity-90 cursor-pointer">Create account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK (Auth + Firestore) -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut
+    } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+
+    // =========================================================================
+    // FIREBASE CONFIGURATION — Paste your Firebase project config below
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: 'YOUR_API_KEY',
+      authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
+      projectId: 'YOUR_PROJECT_ID',
+      storageBucket: 'YOUR_PROJECT_ID.firebasestorage.app',
+      messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
+      appId: 'YOUR_APP_ID'
+    };
+
+    const isFirebaseConfigured = Boolean(
+      firebaseConfig.apiKey &&
+      !firebaseConfig.apiKey.startsWith('YOUR_') &&
+      firebaseConfig.projectId &&
+      !firebaseConfig.projectId.startsWith('YOUR_')
+    );
+
+    const modal = document.getElementById('auth-modal');
+    const btnOpen = document.getElementById('btn-auth-open');
+    const btnClose = document.getElementById('btn-auth-close');
+    const btnSignOut = document.getElementById('btn-auth-signout');
+    const userLabel = document.getElementById('auth-user-label');
+    const unconfiguredMsg = document.getElementById('auth-unconfigured-msg');
+    const formContainer = document.getElementById('auth-form-container');
+    const emailForm = document.getElementById('auth-email-form');
+    const emailInput = document.getElementById('auth-email');
+    const passwordInput = document.getElementById('auth-password');
+    const errorEl = document.getElementById('auth-error');
+    const btnSignUp = document.getElementById('btn-auth-signup');
+    const btnGoogle = document.getElementById('btn-auth-google');
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.classList.remove('hidden');
+    }
+
+    function clearError() {
+      errorEl.textContent = '';
+      errorEl.classList.add('hidden');
+    }
+
+    btnOpen.addEventListener('click', () => {
+      clearError();
+      if (!isFirebaseConfigured) {
+        unconfiguredMsg.classList.remove('hidden');
+        formContainer.classList.add('hidden');
+      } else {
+        unconfiguredMsg.classList.add('hidden');
+        formContainer.classList.remove('hidden');
+      }
+      modal.classList.remove('hidden');
+    });
+
+    btnClose.addEventListener('click', () => modal.classList.add('hidden'));
+    modal.addEventListener('click', e => {
+      if (e.target === modal) modal.classList.add('hidden');
+    });
+
+    if (isFirebaseConfigured) {
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      const googleProvider = new GoogleAuthProvider();
+
+      let currentUser = null;
+      let saveTimer = null;
+
+      async function syncToFirestore() {
+        if (!currentUser) return;
+        try {
+          const { songs, prefs } = window.__songRanker.getState();
+          await setDoc(doc(db, 'users', currentUser.uid), {
+            songs,
+            prefs,
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+          const el = document.getElementById('save-status');
+          if (el) {
+            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            el.textContent = `Synced ${t}`;
+          }
+        } catch (err) {
+          console.error('Firestore sync error:', err);
+        }
+      }
+
+      window.__songRanker.onSave = () => {
+        if (!currentUser) return;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(syncToFirestore, 400);
+      };
+
+      onAuthStateChanged(auth, async user => {
+        currentUser = user;
+        if (user) {
+          userLabel.textContent = user.email || user.displayName || 'Signed in';
+          userLabel.classList.remove('hidden');
+          btnSignOut.classList.remove('hidden');
+          btnOpen.classList.add('hidden');
+          modal.classList.add('hidden');
+
+          try {
+            const snap = await getDoc(doc(db, 'users', user.uid));
+            if (snap.exists()) {
+              const data = snap.data();
+              window.__songRanker.applyState(data.songs, data.prefs);
+            } else {
+              // First sign-in: seed Firestore with current local state
+              await syncToFirestore();
+            }
+          } catch (err) {
+            console.error('Failed to load user state from Firestore:', err);
+          }
+        } else {
+          userLabel.classList.add('hidden');
+          btnSignOut.classList.add('hidden');
+          btnOpen.classList.remove('hidden');
+          window.__songRanker.reloadLocal();
+        }
+      });
+
+      emailForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        clearError();
+        try {
+          await signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
+        } catch (err) {
+          showError(err.message || 'Sign in failed.');
+        }
+      });
+
+      btnSignUp.addEventListener('click', async () => {
+        clearError();
+        try {
+          await createUserWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
+        } catch (err) {
+          showError(err.message || 'Account creation failed.');
+        }
+      });
+
+      btnGoogle.addEventListener('click', async () => {
+        clearError();
+        try {
+          await signInWithPopup(auth, googleProvider);
+        } catch (err) {
+          showError(err.message || 'Google sign in failed.');
+        }
+      });
+
+      btnSignOut.addEventListener('click', async () => {
+        try {
+          await signOut(auth);
+        } catch (err) {
+          console.error('Sign out error:', err);
+        }
+      });
+    }
   </script>
 </body>
 </html>
