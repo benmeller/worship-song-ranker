@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Worship Song Ranker</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    input[type="range"].rubric-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        color-mix(in srgb, var(--muted-foreground) 45%, transparent) 0%,
+        color-mix(in srgb, var(--muted-foreground) 45%, transparent) var(--pct, 50%),
+        var(--card-border) var(--pct, 50%),
+        var(--card-border) 100%
+      );
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].rubric-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--foreground);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"].rubric-slider:hover::-webkit-slider-thumb {
+      transform: scale(1.15);
+      background: var(--primary);
+    }
+    input[type="range"].rubric-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--foreground);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"].rubric-slider:hover::-moz-range-thumb {
+      transform: scale(1.15);
+      background: var(--primary);
+    }
+  </style>
+  <script>
+    // Apply standalone light/dark theme variables only when not hosted inside Antigravity
+    (function () {
+      const hasHostTheme = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+      if (hasHostTheme) return;
+      const style = document.createElement('style');
+      style.textContent = `
+        :root {
+          --background: #f8fafc;
+          --foreground: #0f172a;
+          --muted-foreground: #64748b;
+          --card: #ffffff;
+          --card-border: #e2e8f0;
+          --border: #cbd5e1;
+          --primary: #2563eb;
+          --primary-foreground: #ffffff;
+          --success: #16a34a;
+          --warning: #d97706;
+          --error: #dc2626;
+          --chart-1: #ef4444;
+          --chart-2: #3b82f6;
+          --chart-3: #10b981;
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --background: #0b1120;
+            --foreground: #f1f5f9;
+            --muted-foreground: #94a3b8;
+            --card: #111827;
+            --card-border: #1f2937;
+            --border: #334155;
+            --primary: #3b82f6;
+            --primary-foreground: #ffffff;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --error: #f87171;
+            --chart-1: #f97316;
+            --chart-2: #38bdf8;
+            --chart-3: #34d399;
+          }
+        }
+      `;
+      document.head.appendChild(style);
+    })();
+  </script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex">
+  <!-- True Collapsible Left Rail -->
+  <aside id="sidebar" class="w-12 shrink-0 bg-[var(--card)] border-r border-[var(--border)] flex flex-col items-center py-3 gap-2 h-screen sticky top-0 transition-all duration-150">
+    <div class="w-full flex items-center justify-center px-1">
+      <span class="sidebar-label hidden text-xs font-semibold tracking-tight truncate mr-auto pl-1.5">Song Ranker</span>
+      <button id="btn-toggle-sidebar" title="Expand sidebar" class="w-8 h-8 rounded-md flex items-center justify-center text-xs text-[var(--muted-foreground)] hover:bg-[var(--background)] cursor-pointer shrink-0">»</button>
+    </div>
+    <div class="w-6 border-t border-[var(--card-border)] my-0.5"></div>
+    <button id="btn-new" title="New Song" class="w-8 h-8 rounded-md flex items-center justify-center gap-2 text-xs font-medium cursor-pointer" style="background:var(--primary); color:var(--primary-foreground);">
+      <span>+</span><span class="sidebar-label hidden whitespace-nowrap">New Song</span>
+    </button>
+    <button id="btn-batch" title="Paste Songs" class="w-8 h-8 rounded-md flex items-center justify-center gap-2 text-xs border border-[var(--border)] bg-[var(--background)] hover:opacity-90 cursor-pointer">
+      <span class="font-mono">+</span><span class="sidebar-label hidden whitespace-nowrap">Paste Songs</span>
+    </button>
+    <button id="btn-export" title="Export CSV" class="w-8 h-8 rounded-md flex items-center justify-center gap-2 text-xs border border-[var(--border)] bg-[var(--background)] hover:opacity-90 cursor-pointer">
+      <span>↓</span><span class="sidebar-label hidden whitespace-nowrap">Export CSV</span>
+    </button>
+    <button id="btn-backup" title="Backup JSON" class="w-8 h-8 rounded-md flex items-center justify-center gap-2 text-xs border border-[var(--border)] bg-[var(--background)] hover:opacity-90 cursor-pointer">
+      <span>⤓</span><span class="sidebar-label hidden whitespace-nowrap">Backup JSON</span>
+    </button>
+    <button id="btn-restore" title="Restore JSON" class="w-8 h-8 rounded-md flex items-center justify-center gap-2 text-xs border border-[var(--border)] bg-[var(--background)] hover:opacity-90 cursor-pointer">
+      <span>⤒</span><span class="sidebar-label hidden whitespace-nowrap">Restore JSON</span>
+    </button>
+    <input id="restore-file" type="file" accept=".json,application/json" class="hidden" />
+  </aside>
+
+  <!-- Second Sidebar: All Songs List -->
+  <aside class="hidden md:flex w-72 shrink-0 bg-[var(--card)] border-r border-[var(--border)] flex-col h-screen sticky top-0 p-3 gap-3">
+    <div class="flex items-center justify-between gap-2 text-xs">
+      <h2 class="font-semibold tracking-tight shrink-0">All Songs <span class="text-[var(--muted-foreground)] font-normal">(<span id="song-count">0</span>)</span></h2>
+      <button id="btn-clear-filters" class="hidden text-[11px] text-[var(--primary)] hover:underline cursor-pointer">Reset filters</button>
+    </div>
+
+    <div class="relative">
+      <input id="song-search" type="search" placeholder="Search title or artist..." class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] pl-2.5 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" />
+    </div>
+
+    <!-- Additive Filters -->
+    <div class="space-y-2 pb-2 border-b border-[var(--card-border)]">
+      <div class="space-y-1">
+        <div class="text-[10px] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Tempo</div>
+        <div id="list-tempo-pills" class="grid grid-cols-4 gap-1 text-[11px]">
+          <button data-tempo="all" class="py-1 px-1.5 rounded-md border border-[var(--border)] font-medium cursor-pointer transition-colors" style="background:var(--primary); color:var(--primary-foreground);">All</button>
+          <button data-tempo="Fast" class="py-1 px-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center justify-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--chart-1)"></span>Fast</button>
+          <button data-tempo="Mid" class="py-1 px-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center justify-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--chart-2)"></span>Mid</button>
+          <button data-tempo="Slow" class="py-1 px-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center justify-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--chart-3)"></span>Slow</button>
+        </div>
+      </div>
+
+      <div class="space-y-1">
+        <div class="text-[10px] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Status</div>
+        <div id="list-status-pills" class="flex flex-wrap gap-1 text-[11px]">
+          <button data-status="all" class="py-0.5 px-2 rounded-full border border-[var(--border)] font-medium cursor-pointer transition-colors" style="background:var(--primary); color:var(--primary-foreground);">All</button>
+          <button data-status="scored" class="py-0.5 px-2 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Scored</button>
+          <button data-status="unscored" class="py-0.5 px-2 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Unscored</button>
+          <button data-status="passes" class="py-0.5 px-2 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Passes Floor</button>
+          <button data-status="now" class="py-0.5 px-2 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Introduce (4–5)</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-0.5">
+        <span class="text-[10px] font-medium uppercase tracking-wider text-[var(--muted-foreground)] shrink-0">Sort by</span>
+        <div id="list-sort-pills" class="flex flex-wrap justify-end gap-1 text-[11px]">
+          <button data-sort="default" class="py-0.5 px-1.5 rounded border border-[var(--border)] font-medium cursor-pointer transition-colors" style="background:var(--primary); color:var(--primary-foreground);">Default</button>
+          <button data-sort="title" class="py-0.5 px-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center gap-0.5"><span>A–Z</span><span class="sort-dir inline-block w-2.5 text-center opacity-0">↑</span></button>
+          <button data-sort="theology" class="py-0.5 px-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center gap-0.5"><span>Theology</span><span class="sort-dir inline-block w-2.5 text-center opacity-0">↓</span></button>
+          <button data-sort="worship" class="py-0.5 px-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center gap-0.5"><span>Worship</span><span class="sort-dir inline-block w-2.5 text-center opacity-0">↓</span></button>
+          <button data-sort="music" class="py-0.5 px-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center gap-0.5"><span>Music</span><span class="sort-dir inline-block w-2.5 text-center opacity-0">↓</span></button>
+          <button data-sort="timing" class="py-0.5 px-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors inline-flex items-center gap-0.5"><span>Timing</span><span class="sort-dir inline-block w-2.5 text-center opacity-0">↓</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="song-table" class="flex-1 overflow-y-auto divide-y divide-[var(--card-border)] text-xs pr-1"></div>
+  </aside>
+
+  <div class="flex-1 min-w-0 max-w-7xl mx-auto p-3 sm:p-4 space-y-3">
+
+    <!-- Batch / Spotify Import Drawer (hidden by default) -->
+    <section id="batch-drawer" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold">Paste Songs</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">One per line: <code class="px-1 py-0.5 rounded bg-[var(--background)]">Title - Artist</code>, song title, or Spotify track URL.</p>
+        </div>
+        <button id="btn-close-batch" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer px-2 py-1">Close</button>
+      </div>
+      <textarea id="batch-input" rows="4" placeholder="https://open.spotify.com/track/...&#10;Christ Our Hope in Life and Death - Keith &amp; Kristyn Getty&#10;Living Hope - Phil Wickham" class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btn-import" class="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer" style="background:var(--primary); color:var(--primary-foreground);">
+          Add to Queue
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Split Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- LEFT HALF: Song Selector + 14-Question Form -->
+      <section class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-4">
+        <!-- Song Queue / Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
+          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+            <select id="song-select" class="md:hidden flex-1 min-w-0 rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs font-medium"></select>
+            <h2 id="form-song-title" class="hidden md:block text-sm font-semibold truncate flex-1 min-w-0"></h2>
+            <button id="btn-prev" title="Previous song" class="px-2 py-1.5 rounded-md border border-[var(--border)] text-xs cursor-pointer">←</button>
+            <button id="btn-next" title="Next song" class="px-2 py-1.5 rounded-md border border-[var(--border)] text-xs cursor-pointer">→</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-reset-song" class="px-2.5 py-1.5 rounded-md text-xs text-[var(--muted-foreground)] border border-[var(--card-border)] hover:opacity-80 cursor-pointer">Reset Scores</button>
+            <button id="btn-delete" class="px-2.5 py-1.5 rounded-md text-xs text-[var(--error)] border border-[var(--card-border)] hover:opacity-80 cursor-pointer">Delete</button>
+          </div>
+        </div>
+
+        <!-- Song Metadata (folded by default) -->
+        <details class="border border-[var(--card-border)] rounded-md bg-[var(--background)] px-3 py-2">
+          <summary class="text-xs font-medium text-[var(--muted-foreground)] cursor-pointer select-none">Edit song details (title, artist, Spotify link)</summary>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2.5">
+            <div>
+              <label class="block text-xs text-[var(--muted-foreground)] mb-1">Song Title</label>
+              <input id="meta-title" type="text" placeholder="Song title" class="w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted-foreground)] mb-1">Artist / Writer</label>
+              <input id="meta-artist" type="text" placeholder="Artist" class="w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="sm:col-span-2 flex gap-2 items-end">
+              <div class="flex-1">
+                <label class="block text-xs text-[var(--muted-foreground)] mb-1">Spotify Link (optional)</label>
+                <input id="meta-spotify" type="url" placeholder="https://open.spotify.com/track/..." class="w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs" />
+              </div>
+              <a id="spotify-open" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-2.5 py-1.5 rounded-md border border-[var(--border)] text-xs font-medium whitespace-nowrap hover:opacity-80">
+                Open in Spotify ↗
+              </a>
+            </div>
+          </div>
+        </details>
+
+        <!-- Live Score Summary Strip -->
+        <div id="score-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-md bg-[var(--background)] border border-[var(--card-border)] text-xs"></div>
+
+        <!-- Rubric Questions -->
+        <div id="rubric-form" class="space-y-4"></div>
+
+        <!-- Notes at the bottom of the evaluation form -->
+        <div class="pt-2 border-t border-[var(--card-border)]">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-1.5">Notes</label>
+          <textarea id="meta-notes" rows="3" placeholder="Notes..." class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs"></textarea>
+        </div>
+      </section>
+
+      <!-- RIGHT HALF: Sticky Heart x Mind 2x2 Matrix + Tempo Balance + Searchable Song List -->
+      <section class="lg:col-span-6 lg:sticky lg:top-4 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+          <!-- Matrix Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <div class="flex items-center gap-3 text-xs">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="filter-floor" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>Filter below Theology floor</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                Floor:
+                <input id="floor-slider" type="range" min="1" max="5" step="0.1" value="3.3" class="w-20 accent-[var(--primary)]" />
+                <span id="floor-val" class="font-mono tabular-nums text-[var(--foreground)]">3.3</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="matrix-timing-fade" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>Fade by Introduce</span>
+              </label>
+            </div>
+            <span id="save-status" class="text-[11px] text-[var(--muted-foreground)]">Saved</span>
+          </div>
+
+          <!-- Tempo Legend & Balance Bar -->
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-3 text-[var(--muted-foreground)]">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--chart-1)"></span>Fast</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--chart-2)"></span>Mid</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--chart-3)"></span>Slow</span>
+                <span class="text-[11px] opacity-80">· Opacity = Introduce</span>
+              </div>
+              <span id="tempo-summary" class="text-[var(--muted-foreground)] font-mono tabular-nums"></span>
+            </div>
+            <div id="tempo-bar" class="w-full h-2 rounded-full overflow-hidden flex bg-[var(--background)]"></div>
+          </div>
+
+          <!-- Heart x Mind 2x2 Matrix -->
+          <div class="flex items-stretch gap-2 pt-1">
+            <div class="w-4 shrink-0 flex items-center justify-center">
+              <span class="-rotate-90 text-xs text-[var(--muted-foreground)] whitespace-nowrap select-none">Engages Heart →</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div id="matrix" class="relative w-full h-[340px] border-l border-b border-[var(--border)] select-none bg-[var(--background)] rounded-tr-md">
+              <div class="absolute top-0 bottom-0 left-1/2 border-l border-dashed border-[var(--card-border)]"></div>
+              <div class="absolute left-0 right-0 top-1/2 border-t border-dashed border-[var(--card-border)]"></div>
+
+              <span class="absolute top-2.5 left-2.5 text-xs text-[var(--muted-foreground)]">Emotional / Thin</span>
+              <span class="absolute top-2.5 right-2.5 text-xs font-medium text-[var(--success)]">Deep &amp; Moving</span>
+              <span class="absolute bottom-2.5 left-2.5 text-xs text-[var(--muted-foreground)]">Flat / Forgettable</span>
+              <span class="absolute bottom-2.5 right-2.5 text-xs text-[var(--muted-foreground)]">Academic / Dry</span>
+
+              <div id="matrix-dots"></div>
+              <div id="matrix-tooltip" class="hidden pointer-events-none absolute z-20 w-56 rounded-md border border-[var(--border)] bg-[var(--card)] p-2.5 text-xs shadow-lg"></div>
+            </div>
+            <div class="flex justify-between items-center text-xs text-[var(--muted-foreground)] pt-1.5">
+              <span>Low Mind (1)</span>
+              <span>Engages Mind →</span>
+              <span>High Mind (5)</span>
+            </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'worship_song_ranker_v3';
+
+    const LIKERT_STD = [
+      { v: 5, l: 'Definitely' },
+      { v: 4, l: 'Somewhat' },
+      { v: 3, l: 'Maybe' },
+      { v: 2, l: 'Not Really' },
+      { v: 1, l: 'No' }
+    ];
+    const LIKERT_GOD_MAN = [
+      { v: 5, l: 'God-centred' },
+      { v: 4, l: 'Mostly God' },
+      { v: 3, l: 'Balanced' },
+      { v: 2, l: 'Mostly Man' },
+      { v: 1, l: 'Man-centred' }
+    ];
+    const TEMPO_OPTS = [
+      { v: 'Fast', l: 'Fast' },
+      { v: 'Mid', l: 'Mid' },
+      { v: 'Slow', l: 'Slow' }
+    ];
+
+    const SECTIONS = [
+      {
+        title: 'Theology',
+        items: [
+          { key: 'th_sin', q: 'Accurately (biblically) describes sin?', opts: LIKERT_STD },
+          { key: 'th_god', q: 'Speaks rightly of the character & attributes of God?', opts: LIKERT_STD },
+          { key: 'th_gospel', q: 'Points to the gospel as the ultimate hope?', opts: LIKERT_STD },
+          { key: 'th_centred', q: 'More God-centred or Man-centred?', opts: LIKERT_GOD_MAN }
+        ]
+      },
+      {
+        title: 'Worship',
+        items: [
+          { key: 'wo_heart', q: 'Engages the heart (passions / emotions)?', opts: LIKERT_STD },
+          { key: 'wo_mind', q: 'Engages the mind?', opts: LIKERT_STD },
+          { key: 'wo_life', q: 'Encourages whole-life worship?', opts: LIKERT_STD }
+        ]
+      },
+      {
+        title: 'Music',
+        items: [
+          { key: 'mu_melody', q: 'Is the melody easy to pick up?', opts: LIKERT_STD },
+          { key: 'mu_range', q: 'Normal vocal range for men & women?', opts: LIKERT_STD },
+          { key: 'mu_songwriting', q: 'Is the songwriting good?', opts: LIKERT_STD },
+          { key: 'tempo', q: 'Is this song fast or slow? (Tag only)', opts: TEMPO_OPTS }
+        ]
+      },
+      {
+        title: 'Accessibility',
+        items: [
+          { key: 'ac_ambig', q: 'Clear and not prone to misinterpretation?', opts: LIKERT_STD },
+          { key: 'ac_cringe', q: 'Comfortable and natural (not cringey or sappy)?', opts: LIKERT_STD },
+          { key: 'ac_nonx', q: 'Would a non-Christian benefit from listening?', opts: LIKERT_STD }
+        ]
+      },
+      {
+        title: 'Timing',
+        items: [
+          { key: 'timing', q: 'Right time to introduce based on current songs?', opts: LIKERT_STD }
+        ]
+      }
+    ];
+
+    const PLAYLIST_SEED = [
+      ['Always', 'Gateway Worship, Jessie Harris'],
+      ['Promised One - Live', 'Justin Tweito'],
+      ['In Tenderness', 'Citizens'],
+      ['Christus Victor (Amen) - Live', 'Keith & Kristyn Getty, Cochren & Co., Sing!'],
+      ['Tremble', 'I AM THEY'],
+      ['Shepherd', 'CityAlight'],
+      ['Jesus Messiah - Live', 'Passion, Chris Tomlin'],
+      ['Holy And Pleasing', 'Passion, Melodie Malone'],
+      ['It Really Is Amazing Grace', 'Passion, Crowder'],
+      ["How Deep The Father's Love For Us - Live", 'Austin Stone Worship'],
+      ['Christ Be Magnified', 'Cody Carnes'],
+      ['Son Of Suffering - Live From Passion 2022', 'Passion, Landon Wolfe, Rachel Halbach'],
+      ['Yes He Lives', 'Hillsong Worship'],
+      ['Saving King', 'Christ Church St Ives'],
+      ['Blessed Assurance', 'CityAlight'],
+      ['Cornerstone - Live', 'Hillsong Worship, David Ware'],
+      ['All Sufficient Merit', 'The Worship Initiative, Bethany Barnard'],
+      ['Praise the Lord Ye Heavens - Collab Version', 'Young Oceans, Harvest'],
+      ['Before The Throne of God Above - Live at Reach Australia National Conference 2...', 'Reach Australia'],
+      ['King Of Glory - Live', 'Passion, Kristian Stanfill'],
+      ['What A Worthy Name', 'Passion, Chidima'],
+      ['How Awesome', 'The Belonging Co, Hope Darst']
+    ];
+
+    const DEFAULT_SONGS = PLAYLIST_SEED.map(([title, artist], i) => ({
+      id: String(i + 1),
+      title,
+      artist,
+      spotify: '',
+      notes: '',
+      th_sin: null, th_god: null, th_gospel: null, th_centred: null,
+      wo_heart: null, wo_mind: null, wo_life: null,
+      mu_melody: null, mu_range: null, mu_songwriting: null, tempo: null,
+      ac_ambig: null, ac_cringe: null, ac_nonx: null, timing: null
+    }));
+
+    let songs = loadSongs();
+    let activeId = songs[0]?.id || null;
+
+    function loadSongs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch {}
+      return JSON.parse(JSON.stringify(DEFAULT_SONGS));
+    }
+
+    function saveSongs() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(songs));
+        const el = document.getElementById('save-status');
+        if (el) {
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          el.textContent = `Saved ${t}`;
+        }
+      } catch {}
+    }
+
+    const PREFS_KEY = 'worship_song_ranker_prefs';
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (typeof p.filterFloor === 'boolean') {
+          document.getElementById('filter-floor').checked = p.filterFloor;
+        }
+        if (typeof p.floorThreshold === 'number' && !Number.isNaN(p.floorThreshold)) {
+          const slider = document.getElementById('floor-slider');
+          slider.value = p.floorThreshold;
+          document.getElementById('floor-val').textContent = p.floorThreshold.toFixed(1);
+        }
+        if (p.activeId && songs.some(s => s.id === p.activeId)) {
+          activeId = p.activeId;
+        }
+        if (typeof p.matrixTimingFade === 'boolean') {
+          document.getElementById('matrix-timing-fade').checked = p.matrixTimingFade;
+        }
+      } catch {}
+    }
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify({
+          filterFloor: document.getElementById('filter-floor').checked,
+          floorThreshold: parseFloat(document.getElementById('floor-slider').value),
+          activeId,
+          matrixTimingFade: document.getElementById('matrix-timing-fade').checked
+        }));
+      } catch {}
+    }
+
+    function avgOrNull(vals) {
+      const valid = vals.filter(v => v !== null && v !== undefined);
+      return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
+    }
+
+    function calcScores(s) {
+      return {
+        theology: avgOrNull([s.th_sin, s.th_god, s.th_gospel, s.th_centred]),
+        music: avgOrNull([s.mu_melody, s.mu_range, s.mu_songwriting]),
+        worship: avgOrNull([s.wo_heart, s.wo_mind, s.wo_life]),
+        access: avgOrNull([s.ac_ambig, s.ac_cringe, s.ac_nonx])
+      };
+    }
+
+    function tempoColor(t) {
+      if (t === 'Fast') return 'var(--chart-1)';
+      if (t === 'Mid') return 'var(--chart-2)';
+      return 'var(--chart-3)';
+    }
+
+    function createBlankSong(title = 'New Song', artist = '', spotify = '') {
+      return {
+        id: String(Date.now() + Math.random()),
+        title, artist, spotify, notes: '',
+        th_sin: null, th_god: null, th_gospel: null, th_centred: null,
+        wo_heart: null, wo_mind: null, wo_life: null,
+        mu_melody: null, mu_range: null, mu_songwriting: null, tempo: null,
+        ac_ambig: null, ac_cringe: null, ac_nonx: null, timing: null
+      };
+    }
+
+    function parseLineToSong(line) {
+      const trimmed = line.trim();
+      if (!trimmed) return null;
+      if (trimmed.includes('open.spotify.com/')) {
+        const isPlaylist = trimmed.includes('/playlist/');
+        return createBlankSong(isPlaylist ? 'Spotify Playlist (paste tracks)' : 'Spotify Track', '', trimmed);
+      }
+      const sep = trimmed.includes(' - ') ? ' - ' : trimmed.includes(' — ') ? ' — ' : null;
+      if (sep) {
+        const [title, ...rest] = trimmed.split(sep);
+        return createBlankSong(title.trim(), rest.join(sep).trim(), '');
+      }
+      return createBlankSong(trimmed, '', '');
+    }
+
+    function sliderLabel(item, val) {
+      if (val === null || val === undefined) return 'Unscored';
+      if (item.key === 'tempo') return val;
+      const n = Number(val);
+      // Match closest option value (supports 0.5 steps)
+      let best = item.opts[0];
+      let bestDiff = Infinity;
+      for (const opt of item.opts) {
+        const d = Math.abs(opt.v - n);
+        if (d < bestDiff) { bestDiff = d; best = opt; }
+      }
+      return best.l;
+    }
+
+    function renderForm() {
+      savePrefs();
+      const s = songs.find(x => x.id === activeId);
+      if (!s) return;
+
+      // Song select dropdown & desktop title
+      const sel = document.getElementById('song-select');
+      sel.innerHTML = songs.map(x => `<option value="${x.id}" ${x.id === activeId ? 'selected' : ''}>${x.title || 'Untitled'}${x.artist ? ' — ' + x.artist : ''}</option>`).join('');
+      const titleEl = document.getElementById('form-song-title');
+      if (titleEl) titleEl.textContent = `${s.title || 'Untitled'}${s.artist ? ' — ' + s.artist : ''}`;
+
+      document.getElementById('meta-title').value = s.title || '';
+      document.getElementById('meta-artist').value = s.artist || '';
+      document.getElementById('meta-spotify').value = s.spotify || '';
+      document.getElementById('meta-notes').value = s.notes || '';
+      const openLink = document.getElementById('spotify-open');
+      if (s.spotify && s.spotify.startsWith('http')) {
+        openLink.href = s.spotify;
+        openLink.classList.remove('hidden');
+      } else {
+        openLink.classList.add('hidden');
+      }
+
+      const sc = calcScores(s);
+      const floor = parseFloat(document.getElementById('floor-slider').value);
+      const passes = sc.theology === null || sc.theology >= floor;
+
+      document.getElementById('score-strip').innerHTML = `
+        <div><span class="text-[var(--muted-foreground)]">Theology:</span> <span class="font-mono font-semibold" style="color:${sc.theology === null ? 'var(--muted-foreground)' : passes ? 'var(--success)' : 'var(--error)'}">${sc.theology === null ? '—' : sc.theology.toFixed(1)}</span></div>
+        <div><span class="text-[var(--muted-foreground)]">Music:</span> <span class="font-mono font-semibold">${sc.music === null ? '—' : sc.music.toFixed(1)}</span></div>
+        <div><span class="text-[var(--muted-foreground)]">Access:</span> <span class="font-mono font-semibold">${sc.access === null ? '—' : sc.access.toFixed(1)}</span></div>
+        <div><span class="text-[var(--muted-foreground)]">Worship:</span> <span class="font-mono font-semibold">${sc.worship === null ? '—' : sc.worship.toFixed(1)}</span></div>
+      `;
+
+      const formEl = document.getElementById('rubric-form');
+      formEl.innerHTML = SECTIONS.map(sec => `
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">${sec.title}</h3>
+          <div class="space-y-3">
+            ${sec.items.map(item => {
+              const isTempo = item.key === 'tempo';
+              const tempoMap = { Fast: 1, Mid: 2, Slow: 3 };
+              const min = 1;
+              const max = isTempo ? 3 : 5;
+              const step = isTempo ? 1 : 0.5;
+              const isUnscored = s[item.key] === null || s[item.key] === undefined;
+              const curVal = isUnscored ? (isTempo ? 2 : 3) : (isTempo ? (tempoMap[s.tempo] || 2) : s[item.key]);
+              const leftLabel = isTempo ? 'Fast' : item.opts.find(o => o.v === 1).l;
+              const rightLabel = isTempo ? 'Slow' : item.opts.find(o => o.v === 5).l;
+              const curText = sliderLabel(item, s[item.key]);
+              const pct = isUnscored ? 0 : ((curVal - min) / (max - min)) * 100;
+              return `
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs text-[var(--foreground)]">${item.q}</span>
+                  <span data-label-for="${item.key}" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--card-border)] ${isUnscored ? 'text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'} shrink-0">${curText}</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <span class="text-xs text-[var(--muted-foreground)] w-16 shrink-0">${leftLabel}</span>
+                  <input type="range" data-key="${item.key}" min="${min}" max="${max}" step="${step}" value="${curVal}" style="--pct:${pct}%;" class="rubric-slider flex-1 ${isUnscored ? 'opacity-50' : ''}" />
+                  <span class="text-xs text-[var(--muted-foreground)] w-16 text-right shrink-0">${rightLabel}</span>
+                </div>
+              </div>
+            `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      formEl.querySelectorAll('input[type="range"][data-key]').forEach(input => {
+        input.addEventListener('input', () => {
+          const k = input.dataset.key;
+          const pct = ((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100;
+          input.style.setProperty('--pct', `${pct}%`);
+          input.classList.remove('opacity-50');
+          const tempoRev = { 1: 'Fast', 2: 'Mid', 3: 'Slow' };
+          s[k] = k === 'tempo' ? tempoRev[Number(input.value)] : Number(input.value);
+          const item = SECTIONS.flatMap(sec => sec.items).find(i => i.key === k);
+          const lbl = formEl.querySelector(`[data-label-for="${k}"]`);
+          if (lbl && item) {
+            lbl.textContent = sliderLabel(item, s[k]);
+            lbl.classList.remove('text-[var(--muted-foreground)]');
+            lbl.classList.add('text-[var(--foreground)]');
+          }
+          saveSongs();
+          const sc = calcScores(s);
+          const floor = parseFloat(document.getElementById('floor-slider').value);
+          const passes = sc.theology === null || sc.theology >= floor;
+          document.getElementById('score-strip').innerHTML = `
+            <div><span class="text-[var(--muted-foreground)]">Theology:</span> <span class="font-mono font-semibold" style="color:${sc.theology === null ? 'var(--muted-foreground)' : passes ? 'var(--success)' : 'var(--error)'}">${sc.theology === null ? '—' : sc.theology.toFixed(1)}</span></div>
+            <div><span class="text-[var(--muted-foreground)]">Music:</span> <span class="font-mono font-semibold">${sc.music === null ? '—' : sc.music.toFixed(1)}</span></div>
+            <div><span class="text-[var(--muted-foreground)]">Access:</span> <span class="font-mono font-semibold">${sc.access === null ? '—' : sc.access.toFixed(1)}</span></div>
+            <div><span class="text-[var(--muted-foreground)]">Worship:</span> <span class="font-mono font-semibold">${sc.worship === null ? '—' : sc.worship.toFixed(1)}</span></div>
+          `;
+          renderMatrix();
+        });
+      });
+    }
+
+    function renderMatrix() {
+      const floor = parseFloat(document.getElementById('floor-slider').value);
+      const useFloor = document.getElementById('filter-floor').checked;
+
+      const visible = songs.filter(s => {
+        if (s.wo_heart === null || s.wo_mind === null) return false;
+        const sc = calcScores(s);
+        if (useFloor && sc.theology !== null && sc.theology < floor) return false;
+        return true;
+      });
+
+      // Tempo balance bar
+      const counts = { Fast: 0, Mid: 0, Slow: 0 };
+      visible.forEach(s => { if (s.tempo) counts[s.tempo] = (counts[s.tempo] || 0) + 1; });
+      const total = visible.length || 1;
+      document.getElementById('tempo-summary').textContent = `${counts.Fast} Fast · ${counts.Mid} Mid · ${counts.Slow} Slow`;
+      document.getElementById('tempo-bar').innerHTML = ['Fast', 'Mid', 'Slow'].map(t => {
+        const w = (counts[t] / total) * 100;
+        return `<div style="width:${w}%; background:${tempoColor(t)};" title="${t}: ${counts[t]}"></div>`;
+      }).join('');
+
+      // Plot Heart (Y) x Mind (X)
+      const useTimingFade = document.getElementById('matrix-timing-fade')?.checked ?? true;
+      const pct = v => 6 + ((v - 1) / 4) * 88; // keep dots inside padding
+      document.getElementById('matrix-dots').innerHTML = visible.map(s => {
+        const x = pct(s.wo_mind);
+        const y = 100 - pct(s.wo_heart);
+        const isSel = s.id === activeId;
+        const intensity = !useTimingFade
+          ? 1
+          : (s.timing !== null && s.timing !== undefined ? (0.25 + ((s.timing - 1) / 4) * 0.75) : 0.45);
+        const border = `border: 2px solid ${isSel ? 'var(--foreground)' : 'transparent'};`;
+        const ring = isSel ? 'box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);' : '';
+        const initials = (s.title || 'S').split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('');
+        return `
+          <button
+            data-pick="${s.id}"
+            class="absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold cursor-pointer transition-transform hover:scale-110"
+            style="left:${x}%; top:${y}%; background:${tempoColor(s.tempo)}; opacity:${intensity.toFixed(2)}; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,0.45); ${border} ${ring}"
+          >${initials}</button>
+        `;
+      }).join('');
+
+      const tooltip = document.getElementById('matrix-tooltip');
+      const timingItem = SECTIONS.flatMap(sec => sec.items).find(i => i.key === 'timing');
+      const fmtScore = v => v === null || v === undefined ? '—' : v.toFixed(1);
+
+      document.getElementById('matrix-dots').querySelectorAll('[data-pick]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeId = btn.dataset.pick;
+          renderAll();
+        });
+        btn.addEventListener('mouseenter', () => {
+          const s = songs.find(x => x.id === btn.dataset.pick);
+          if (!s || !tooltip) return;
+          const sc = calcScores(s);
+          const timingText = s.timing !== null && s.timing !== undefined
+            ? `${s.timing}/5 (${sliderLabel(timingItem, s.timing)})`
+            : 'Unscored';
+          tooltip.innerHTML = `
+            <div class="font-semibold text-[var(--foreground)] truncate">${s.title || 'Untitled'}</div>
+            ${s.artist ? `<div class="text-[var(--muted-foreground)] truncate mb-1.5">${s.artist}</div>` : '<div class="mb-1.5"></div>'}
+            <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums">
+              <span>Theology: <b>${fmtScore(sc.theology)}</b></span>
+              <span>Worship: <b>${fmtScore(sc.worship)}</b></span>
+              <span>Music: <b>${fmtScore(sc.music)}</b></span>
+              <span>Access: <b>${fmtScore(sc.access)}</b></span>
+              <span>Heart: <b>${s.wo_heart ?? '—'}</b></span>
+              <span>Mind: <b>${s.wo_mind ?? '—'}</b></span>
+            </div>
+            <div class="mt-1.5 pt-1 border-t border-[var(--card-border)] flex items-center justify-between text-[11px]">
+              <span class="text-[var(--muted-foreground)]">Introduce:</span>
+              <span class="font-medium">${timingText}</span>
+            </div>
+          `;
+          const leftPct = parseFloat(btn.style.left);
+          const topPct = parseFloat(btn.style.top);
+          tooltip.style.left = leftPct > 65 ? 'auto' : `calc(${leftPct}% + 18px)`;
+          tooltip.style.right = leftPct > 65 ? `calc(${100 - leftPct}% + 18px)` : 'auto';
+          tooltip.style.top = topPct > 65 ? 'auto' : `${topPct}%`;
+          tooltip.style.bottom = topPct > 65 ? `${100 - topPct}%` : 'auto';
+          tooltip.classList.remove('hidden');
+        });
+        btn.addEventListener('mouseleave', () => {
+          tooltip?.classList.add('hidden');
+        });
+      });
+
+      // Song list table (filtered additively by search, tempo, and status)
+      const q = (document.getElementById('song-search')?.value || '').trim().toLowerCase();
+      const hasActiveFilter = Boolean(q || listTempoFilter !== 'all' || listStatusFilter !== 'all' || listSortBy !== 'default');
+      document.getElementById('btn-clear-filters')?.classList.toggle('hidden', !hasActiveFilter);
+
+      const listed = songs.filter(s => {
+        if (q && !(s.title || '').toLowerCase().includes(q) && !(s.artist || '').toLowerCase().includes(q)) return false;
+        if (listTempoFilter !== 'all' && s.tempo !== listTempoFilter) return false;
+        if (listStatusFilter !== 'all') {
+          const isScored = s.wo_heart !== null && s.wo_mind !== null;
+          const sc = calcScores(s);
+          if (listStatusFilter === 'scored' && !isScored) return false;
+          if (listStatusFilter === 'unscored' && isScored) return false;
+          if (listStatusFilter === 'passes' && (sc.theology === null || sc.theology < floor)) return false;
+          if (listStatusFilter === 'now' && (s.timing === null || s.timing < 4)) return false;
+        }
+        return true;
+      });
+      if (listSortBy !== 'default') {
+        const dir = listSortDir === 'asc' ? 1 : -1;
+        listed.sort((a, b) => {
+          if (listSortBy === 'title') return dir * (a.title || '').localeCompare(b.title || '');
+          const val = s => {
+            if (listSortBy === 'timing') return s.timing ?? null;
+            const sc = calcScores(s);
+            return sc[listSortBy] ?? null;
+          };
+          const va = val(a), vb = val(b);
+          if (va === null && vb === null) return 0;
+          if (va === null) return 1;
+          if (vb === null) return -1;
+          return dir * (va - vb);
+        });
+      }
+      document.getElementById('song-count').textContent = listed.length === songs.length ? songs.length : `${listed.length}/${songs.length}`;
+      document.getElementById('song-table').innerHTML = listed.map(s => {
+        const sc = calcScores(s);
+        const passes = sc.theology === null || sc.theology >= floor;
+        const isSel = s.id === activeId;
+        const subParts = [];
+        if (s.artist) subParts.push(s.artist);
+        if (s.wo_heart !== null && s.wo_mind !== null) subParts.push(`Heart ${s.wo_heart} / Mind ${s.wo_mind}`);
+        return `
+          <div data-pick="${s.id}" class="py-2 px-2 rounded flex items-center justify-between gap-2 cursor-pointer" style="background:${isSel ? 'color-mix(in srgb, var(--primary) 10%, transparent)' : 'transparent'}; opacity:${passes ? 1 : 0.55};">
+            <div class="min-w-0">
+              <div class="font-medium truncate">${s.title || 'Untitled'}</div>
+              ${subParts.length ? `<div class="text-[var(--muted-foreground)] truncate">${subParts.join(' · ')}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${s.tempo ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${tempoColor(s.tempo)}" title="${s.tempo}"></span>` : ''}
+              <span class="font-mono text-[var(--muted-foreground)]">${sc.theology === null ? '—' : sc.theology.toFixed(1)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('song-table').querySelectorAll('[data-pick]').forEach(row => {
+        row.addEventListener('click', () => {
+          activeId = row.dataset.pick;
+          renderAll();
+        });
+      });
+    }
+
+    function renderAll() {
+      renderForm();
+      renderMatrix();
+    }
+
+    // Event bindings
+    document.getElementById('song-select').addEventListener('change', e => {
+      activeId = e.target.value;
+      renderAll();
+    });
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      const idx = songs.findIndex(x => x.id === activeId);
+      activeId = songs[(idx - 1 + songs.length) % songs.length].id;
+      renderAll();
+    });
+    document.getElementById('btn-next').addEventListener('click', () => {
+      const idx = songs.findIndex(x => x.id === activeId);
+      activeId = songs[(idx + 1) % songs.length].id;
+      renderAll();
+    });
+    document.getElementById('btn-new').addEventListener('click', () => {
+      const s = createBlankSong();
+      songs.unshift(s);
+      activeId = s.id;
+      saveSongs();
+      renderAll();
+    });
+    document.getElementById('btn-reset-song').addEventListener('click', () => {
+      const s = songs.find(x => x.id === activeId);
+      if (!s) return;
+      ['th_sin', 'th_god', 'th_gospel', 'th_centred', 'wo_heart', 'wo_mind', 'wo_life', 'mu_melody', 'mu_range', 'mu_songwriting', 'ac_ambig', 'ac_cringe', 'ac_nonx', 'timing', 'tempo']
+        .forEach(k => { s[k] = null; });
+      saveSongs();
+      renderAll();
+    });
+    document.getElementById('btn-delete').addEventListener('click', () => {
+      if (songs.length <= 1) return;
+      songs = songs.filter(x => x.id !== activeId);
+      activeId = songs[0].id;
+      saveSongs();
+      renderAll();
+    });
+
+    ['meta-title', 'meta-artist', 'meta-spotify', 'meta-notes'].forEach(id => {
+      document.getElementById(id).addEventListener('input', e => {
+        const s = songs.find(x => x.id === activeId);
+        if (!s) return;
+        const field = id.replace('meta-', '');
+        s[field] = e.target.value;
+        saveSongs();
+        if (field !== 'notes') {
+          renderMatrix();
+          const label = `${s.title || 'Untitled'}${s.artist ? ' — ' + s.artist : ''}`;
+          document.getElementById('song-select').options[songs.indexOf(s)].text = label;
+          const titleEl = document.getElementById('form-song-title');
+          if (titleEl) titleEl.textContent = label;
+        }
+      });
+    });
+
+    let listTempoFilter = 'all';
+    let listStatusFilter = 'all';
+    let listSortBy = 'default';
+    let listSortDir = 'desc';
+
+    function syncPillGroup(containerId, attr, activeVal) {
+      document.getElementById(containerId)?.querySelectorAll(`[${attr}]`).forEach(b => {
+        const active = b.getAttribute(attr) === activeVal;
+        b.style.background = active ? 'var(--primary)' : 'var(--background)';
+        b.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+        b.classList.toggle('font-medium', active);
+        if (attr === 'data-sort') {
+          const dirEl = b.querySelector('.sort-dir');
+          if (dirEl) {
+            dirEl.textContent = listSortDir === 'asc' ? '↑' : '↓';
+            dirEl.classList.toggle('opacity-0', !active);
+          }
+        }
+      });
+    }
+
+    document.getElementById('song-search').addEventListener('input', renderMatrix);
+    document.getElementById('list-tempo-pills').querySelectorAll('[data-tempo]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        listTempoFilter = btn.dataset.tempo;
+        syncPillGroup('list-tempo-pills', 'data-tempo', listTempoFilter);
+        renderMatrix();
+      });
+    });
+    document.getElementById('list-status-pills').querySelectorAll('[data-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        listStatusFilter = btn.dataset.status;
+        syncPillGroup('list-status-pills', 'data-status', listStatusFilter);
+        renderMatrix();
+      });
+    });
+    document.getElementById('list-sort-pills').querySelectorAll('[data-sort]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.sort;
+        if (next === listSortBy && next !== 'default') {
+          listSortDir = listSortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          listSortBy = next;
+          listSortDir = next === 'title' ? 'asc' : 'desc';
+        }
+        syncPillGroup('list-sort-pills', 'data-sort', listSortBy);
+        renderMatrix();
+      });
+    });
+    document.getElementById('btn-clear-filters').addEventListener('click', () => {
+      document.getElementById('song-search').value = '';
+      listTempoFilter = 'all';
+      listStatusFilter = 'all';
+      listSortBy = 'default';
+      syncPillGroup('list-tempo-pills', 'data-tempo', 'all');
+      syncPillGroup('list-status-pills', 'data-status', 'all');
+      syncPillGroup('list-sort-pills', 'data-sort', 'default');
+      renderMatrix();
+    });
+    document.getElementById('filter-floor').addEventListener('change', () => {
+      savePrefs();
+      renderMatrix();
+    });
+    document.getElementById('matrix-timing-fade').addEventListener('change', () => {
+      savePrefs();
+      renderMatrix();
+    });
+    document.getElementById('floor-slider').addEventListener('input', e => {
+      document.getElementById('floor-val').textContent = Number(e.target.value).toFixed(1);
+      savePrefs();
+      renderAll();
+    });
+
+    const SIDEBAR_KEY = 'worship_song_ranker_sidebar';
+    let sidebarExpanded = localStorage.getItem(SIDEBAR_KEY) !== 'collapsed';
+
+    function applySidebarState() {
+      const sb = document.getElementById('sidebar');
+      sb.classList.toggle('w-12', !sidebarExpanded);
+      sb.classList.toggle('w-48', sidebarExpanded);
+      sb.classList.toggle('items-center', !sidebarExpanded);
+      sb.classList.toggle('px-3', sidebarExpanded);
+      document.getElementById('btn-toggle-sidebar').textContent = sidebarExpanded ? '«' : '»';
+      document.getElementById('btn-toggle-sidebar').title = sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar';
+      sb.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', !sidebarExpanded));
+      ['btn-new', 'btn-batch', 'btn-export', 'btn-backup', 'btn-restore'].forEach(id => {
+        const b = document.getElementById(id);
+        b.classList.toggle('w-8', !sidebarExpanded);
+        b.classList.toggle('w-full', sidebarExpanded);
+        b.classList.toggle('px-2.5', sidebarExpanded);
+        b.classList.toggle('justify-center', !sidebarExpanded);
+        b.classList.toggle('justify-start', sidebarExpanded);
+      });
+    }
+
+    document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+      sidebarExpanded = !sidebarExpanded;
+      try { localStorage.setItem(SIDEBAR_KEY, sidebarExpanded ? 'expanded' : 'collapsed'); } catch {}
+      applySidebarState();
+    });
+    applySidebarState();
+
+    document.getElementById('btn-batch').addEventListener('click', () => {
+      document.getElementById('batch-drawer').classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-batch').addEventListener('click', () => {
+      document.getElementById('batch-drawer').classList.add('hidden');
+    });
+    document.getElementById('btn-import').addEventListener('click', () => {
+      const lines = document.getElementById('batch-input').value.split('\n');
+      const added = lines.map(parseLineToSong).filter(Boolean);
+      if (added.length) {
+        songs = [...added, ...songs];
+        activeId = added[0].id;
+        saveSongs();
+        document.getElementById('batch-input').value = '';
+        document.getElementById('batch-drawer').classList.add('hidden');
+        renderAll();
+      }
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const headers = ['Title', 'Artist', 'Tempo', 'Theology', 'Music', 'Accessibility', 'Worship', 'Heart', 'Mind', 'Timing', 'Spotify', 'Notes'];
+      const fmt = v => (v !== null && v !== undefined) ? v.toFixed(2) : '';
+      const rows = songs.map(s => {
+        const sc = calcScores(s);
+        return [s.title, s.artist, s.tempo, fmt(sc.theology), fmt(sc.music), fmt(sc.access), fmt(sc.worship), s.wo_heart, s.wo_mind, s.timing, s.spotify, s.notes]
+          .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+      });
+      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'worship-song-rankings.csv';
+      a.click();
+    });
+
+    document.getElementById('btn-backup').addEventListener('click', () => {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        songs
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `worship-song-ranker-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    });
+
+    document.getElementById('btn-restore').addEventListener('click', () => {
+      document.getElementById('restore-file').click();
+    });
+
+    document.getElementById('restore-file').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          const list = Array.isArray(parsed) ? parsed : parsed?.songs;
+          if (!Array.isArray(list) || !list.length) throw new Error('Invalid backup');
+          songs = list;
+          activeId = songs[0]?.id || null;
+          saveSongs();
+          renderAll();
+        } catch {
+          alert('Could not restore: invalid backup JSON file.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    loadPrefs();
+    renderAll();
+  </script>
+</body>
+</html>
