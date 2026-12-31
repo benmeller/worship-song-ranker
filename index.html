@@ -96,7 +96,8 @@
     })();
   </script>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex">
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div id="app-shell" class="min-h-screen flex w-full">
   <!-- True Collapsible Left Rail -->
   <aside id="sidebar" class="w-12 shrink-0 bg-[var(--card)] border-r border-[var(--border)] flex flex-col items-center py-3 gap-2 h-screen sticky top-0 transition-all duration-150">
     <div class="w-full flex items-center justify-center px-1">
@@ -120,6 +121,23 @@
       <span>⤒</span><span class="sidebar-label hidden whitespace-nowrap">Restore JSON</span>
     </button>
     <input id="restore-file" type="file" accept=".json,application/json" class="hidden" />
+
+    <!-- Profile Dropdown at bottom of sidebar (shown when signed in) -->
+    <div id="profile-menu-container" class="hidden mt-auto relative w-full flex flex-col items-center pt-2 border-t border-[var(--card-border)]">
+      <button id="btn-profile-menu" type="button" title="Account" class="w-8 h-8 rounded-md flex items-center justify-center gap-2 text-xs hover:bg-[var(--background)] cursor-pointer transition-colors">
+        <span id="profile-avatar" class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0" style="background:var(--primary); color:var(--primary-foreground);">U</span>
+        <span id="profile-name" class="sidebar-label hidden truncate text-left text-[11px] font-medium"></span>
+      </button>
+      <div id="profile-dropdown" class="hidden fixed bottom-12 left-2 z-50 w-52 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2 shadow-lg space-y-1.5">
+        <div class="px-2 py-1 border-b border-[var(--card-border)]">
+          <div id="profile-dropdown-name" class="text-xs font-medium truncate"></div>
+          <div id="profile-dropdown-email" class="text-[11px] text-[var(--muted-foreground)] truncate"></div>
+        </div>
+        <button id="btn-auth-signout" type="button" class="w-full text-left px-2 py-1.5 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)] cursor-pointer transition-colors">
+          Sign out
+        </button>
+      </div>
+    </div>
   </aside>
 
   <!-- Second Sidebar: All Songs List -->
@@ -266,14 +284,7 @@
                 <span>Fade by Introduce</span>
               </label>
             </div>
-            <div class="flex items-center gap-2.5">
-              <span id="save-status" class="text-[11px] text-[var(--muted-foreground)]">Saved</span>
-              <div id="auth-controls" class="flex items-center gap-1.5">
-                <span id="auth-user-label" class="hidden text-[11px] text-[var(--muted-foreground)] max-w-[140px] truncate"></span>
-                <button id="btn-auth-open" type="button" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[11px] font-medium hover:opacity-90 cursor-pointer transition-colors">Sign in</button>
-                <button id="btn-auth-signout" type="button" class="hidden px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Sign out</button>
-              </div>
-            </div>
+            <span id="save-status" class="text-[11px] text-[var(--muted-foreground)]">Saved</span>
           </div>
 
           <!-- Tempo Legend & Balance Bar -->
@@ -1053,16 +1064,14 @@
     };
   </script>
 
-  <!-- Sign-In Modal -->
-  <div id="auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-    <div class="w-full max-w-sm rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-semibold tracking-tight">Sign in to sync your songs</h3>
-        <button id="btn-auth-close" type="button" class="w-6 h-6 rounded flex items-center justify-center text-xs text-[var(--muted-foreground)] hover:bg-[var(--background)] cursor-pointer">✕</button>
-      </div>
+  </div><!-- /#app-shell -->
 
-      <div id="auth-unconfigured-msg" class="hidden rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 text-xs text-[var(--muted-foreground)]">
-        Firebase is not configured yet. Paste your <code class="font-mono text-[var(--foreground)]">firebaseConfig</code> in <code class="font-mono text-[var(--foreground)]">index.html</code> to enable cloud sync. Running in local mode.
+  <!-- Full-Page Login View (shown when signed out) -->
+  <div id="login-view" class="hidden min-h-screen w-full flex items-center justify-center bg-[var(--background)] p-4">
+    <div class="w-full max-w-sm rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-xl space-y-5">
+      <div class="space-y-1 text-center">
+        <h1 class="text-base font-semibold tracking-tight">Worship Song Ranker</h1>
+        <p class="text-xs text-[var(--muted-foreground)]">Sign in to access and sync your song library</p>
       </div>
 
       <div id="auth-form-container" class="space-y-3">
@@ -1128,13 +1137,16 @@
       !firebaseConfig.projectId.startsWith('YOUR_')
     );
 
-    const modal = document.getElementById('auth-modal');
-    const btnOpen = document.getElementById('btn-auth-open');
-    const btnClose = document.getElementById('btn-auth-close');
+    const appShell = document.getElementById('app-shell');
+    const loginView = document.getElementById('login-view');
+    const profileMenuContainer = document.getElementById('profile-menu-container');
+    const btnProfileMenu = document.getElementById('btn-profile-menu');
+    const profileDropdown = document.getElementById('profile-dropdown');
+    const profileAvatar = document.getElementById('profile-avatar');
+    const profileName = document.getElementById('profile-name');
+    const profileDropdownName = document.getElementById('profile-dropdown-name');
+    const profileDropdownEmail = document.getElementById('profile-dropdown-email');
     const btnSignOut = document.getElementById('btn-auth-signout');
-    const userLabel = document.getElementById('auth-user-label');
-    const unconfiguredMsg = document.getElementById('auth-unconfigured-msg');
-    const formContainer = document.getElementById('auth-form-container');
     const emailForm = document.getElementById('auth-email-form');
     const emailInput = document.getElementById('auth-email');
     const passwordInput = document.getElementById('auth-password');
@@ -1152,21 +1164,15 @@
       errorEl.classList.add('hidden');
     }
 
-    btnOpen.addEventListener('click', () => {
-      clearError();
-      if (!isFirebaseConfigured) {
-        unconfiguredMsg.classList.remove('hidden');
-        formContainer.classList.add('hidden');
-      } else {
-        unconfiguredMsg.classList.add('hidden');
-        formContainer.classList.remove('hidden');
-      }
-      modal.classList.remove('hidden');
+    btnProfileMenu.addEventListener('click', e => {
+      e.stopPropagation();
+      profileDropdown.classList.toggle('hidden');
     });
 
-    btnClose.addEventListener('click', () => modal.classList.add('hidden'));
-    modal.addEventListener('click', e => {
-      if (e.target === modal) modal.classList.add('hidden');
+    document.addEventListener('click', e => {
+      if (!profileMenuContainer.contains(e.target)) {
+        profileDropdown.classList.add('hidden');
+      }
     });
 
     if (isFirebaseConfigured) {
@@ -1206,11 +1212,17 @@
       onAuthStateChanged(auth, async user => {
         currentUser = user;
         if (user) {
-          userLabel.textContent = user.email || user.displayName || 'Signed in';
-          userLabel.classList.remove('hidden');
-          btnSignOut.classList.remove('hidden');
-          btnOpen.classList.add('hidden');
-          modal.classList.add('hidden');
+          const display = user.displayName || user.email || 'Account';
+          const initial = display.trim().charAt(0).toUpperCase() || 'U';
+          profileAvatar.textContent = initial;
+          profileName.textContent = display;
+          profileDropdownName.textContent = user.displayName || 'Signed in';
+          profileDropdownEmail.textContent = user.email || '';
+
+          profileMenuContainer.classList.remove('hidden');
+          profileDropdown.classList.add('hidden');
+          loginView.classList.add('hidden');
+          appShell.classList.remove('hidden');
 
           try {
             const snap = await getDoc(doc(db, 'users', user.uid));
@@ -1225,9 +1237,10 @@
             console.error('Failed to load user state from Firestore:', err);
           }
         } else {
-          userLabel.classList.add('hidden');
-          btnSignOut.classList.add('hidden');
-          btnOpen.classList.remove('hidden');
+          profileMenuContainer.classList.add('hidden');
+          profileDropdown.classList.add('hidden');
+          appShell.classList.add('hidden');
+          loginView.classList.remove('hidden');
           window.__songRanker.reloadLocal();
         }
       });
